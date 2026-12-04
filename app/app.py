@@ -140,23 +140,24 @@ def render_home():
     card_row([
         ("🧹", "1. Clean", "Remove the row number, duplicate rows and the salary column."),
         ("🔧", "2. Preprocess", "Fill missing values, scale the scores and one-hot encode the categories.", "teal"),
-        ("🧠", "3. Train", "Train three models on 80% of the data and test them on the other 20%.", "coral"),
-        ("🏆", "4. Select", "Save the model with the highest F1-score and use it for predictions."),
+        ("🧠", "3. Train", "Compare three models with 5-fold cross-validation on 80% of the data; keep 20% for testing.", "coral"),
+        ("🏆", "4. Select", "Save the model with the best cross-validation F1-score."),
     ])
 
-    html('<div class="section">📊 Model comparison (test data)</div>')
+    html('<div class="section">📊 Model comparison</div>')
     st.table(pd.DataFrame({
-        "Model": ["Random Forest ✅", "Logistic Regression", "Decision Tree"],
-        "Accuracy": ["86.0%", "86.0%", "74.4%"],
-        "Precision": ["87.5%", "92.9%", "77.1%"],
-        "Recall": ["93.3%", "86.7%", "90.0%"],
-        "F1-score": ["90.3%", "89.7%", "83.1%"],
-        "ROC-AUC": ["93.1%", "93.8%", "61.3%"],
+        "Model": ["Logistic Regression ✅", "Random Forest", "Decision Tree"],
+        "CV F1 (mean ± std)": ["89.3% ± 3.9", "87.3% ± 5.5", "84.6% ± 6.9"],
+        "Test Accuracy": ["86.0%", "86.0%", "74.4%"],
+        "Test Precision": ["92.9%", "87.5%", "77.1%"],
+        "Test Recall": ["86.7%", "93.3%", "90.0%"],
+        "Test F1": ["89.7%", "90.3%", "83.1%"],
+        "Test ROC-AUC": ["93.8%", "93.1%", "61.3%"],
     }).set_index("Model"))
     st.write(
-        "**Random Forest** was selected for its F1-score. Logistic Regression is very "
-        "close and has slightly higher precision and ROC-AUC. The test set is small "
-        "(43 students), so these differences should not be over-read."
+        "**Logistic Regression** was selected because it had the highest average F1-score "
+        "in 5-fold cross-validation on the training data. The test set (43 students) was "
+        "used only for the final check."
     )
 
     html('<div class="section">🤝 How does this project help?</div>')

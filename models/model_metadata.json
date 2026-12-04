@@ -1,11 +1,13 @@
 {
-  "best_model": "Random Forest",
+  "best_model": "Logistic Regression",
   "metrics": {
     "accuracy": 0.8604651162790697,
-    "precision": 0.875,
-    "recall": 0.9333333333333333,
-    "f1_score": 0.9032258064516129,
-    "roc_auc": 0.9307692307692308
+    "precision": 0.9285714285714286,
+    "recall": 0.8666666666666667,
+    "f1_score": 0.896551724137931,
+    "roc_auc": 0.9384615384615385,
+    "cv_f1_mean": 0.8932712690379884,
+    "cv_f1_std": 0.03851000562287092
   },
   "features_numerical": [
     "ssc_p",

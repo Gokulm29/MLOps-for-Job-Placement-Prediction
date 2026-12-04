@@ -26,7 +26,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import joblib
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
@@ -106,9 +106,17 @@ def train_and_compare():
             ("preprocessor", build_preprocessor()),
             ("classifier", model),
         ])
+        # Cross-validation: split the TRAINING data into 5 parts, train on 4,
+        # score on the remaining 1, and repeat 5 times.
+        cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=config.RANDOM_STATE)
+        cv_scores = cross_val_score(pipeline, X_train, y_train, cv=cv, scoring="f1")
+
+        # Fit on the full training data for the final test-set check
         pipeline.fit(X_train, y_train)
 
         metrics = evaluate_model(pipeline, X_test, y_test)
+        metrics["cv_f1_mean"] = cv_scores.mean()
+        metrics["cv_f1_std"] = cv_scores.std()
         metrics["model"] = name
         results.append(metrics)
         fitted_pipelines[name] = pipeline
@@ -117,16 +125,15 @@ def train_and_compare():
         print(pd.Series(metrics))
         print(classification_report(y_test, pipeline.predict(X_test), target_names=["Not Placed", "Placed"]))
 
-    # 4. Build comparison table, sorted by F1-score (a balanced metric
-    #    that accounts for both false positives and false negatives -
-    #    a good general default for this moderately imbalanced dataset)
+    # 4. Build comparison table, sorted by the average cross-validation F1.
+    #    The test set is NOT used to choose the model.
     comparison_df = pd.DataFrame(results).set_index("model")
-    comparison_df = comparison_df.sort_values("f1_score", ascending=False)
+    comparison_df = comparison_df.sort_values("cv_f1_mean", ascending=False)
 
     os.makedirs(config.REPORTS_DIR, exist_ok=True)
     comparison_df.to_csv(config.MODEL_COMPARISON_PATH)
     print("\n" + "=" * 60)
-    print("MODEL COMPARISON (sorted by F1-score):")
+    print("MODEL COMPARISON (sorted by cross-validation F1):")
     print(comparison_df)
     print("=" * 60)
 

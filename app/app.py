@@ -3,9 +3,9 @@ app.py
 ------
 Streamlit web app for the Job Placement Prediction project.
 
-Loads the saved scikit-learn Pipeline (preprocessing + best model) and
-lets a user enter a student's academic profile to get an instant
-Placed / Not Placed prediction with a confidence score.
+Pages:
+    Home        - what the project is, how it helps, how it works
+    Prediction  - enter a student profile and get Placed / Not Placed
 
 Run with:
     streamlit run app/app.py
@@ -14,7 +14,6 @@ Run with:
 import os
 import sys
 import json
-import time
 from datetime import datetime
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,238 +31,41 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ---------------------------------------------------------------------
-# Custom styling (CSS injected once). Streamlit doesn't expose deep
-# style control through its Python API, so a small CSS block is the
-# standard way to get a more polished, "designed" look and feel.
-# ---------------------------------------------------------------------
+# Palette: indigo #4F46E5, navy #1E1B4B, teal #0D9488, coral #F9735B
 CUSTOM_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
-
-/* ---- Warm cream & gold palette ----
-   #FBFBF5  off-white background
-   #FEED9F  soft light yellow
-   #F7D327  bright gold accent
-   #D0A823  deep mustard accent
-   #504C41  warm charcoal / text
-*/
-
-html, body, [class*="css"] {
-    font-family: 'Poppins', sans-serif;
-}
-
-/* Page background: soft cream gradient */
-.stApp {
-    background: linear-gradient(160deg, #FBFBF5 0%, #FEED9F 55%, #FBFBF5 100%);
-    background-size: 200% 200%;
-    animation: gradientShift 22s ease infinite;
-}
-
-@keyframes gradientShift {
-    0%   { background-position: 0% 0%; }
-    50%  { background-position: 100% 100%; }
-    100% { background-position: 0% 0%; }
-}
-
-/* Fade-slide entrance for the whole main block */
-.main .block-container {
-    animation: fadeSlideIn 0.6s ease-out;
-    max-width: 1100px;
-}
-
-@keyframes fadeSlideIn {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Hero header card */
-.hero-card {
-    background: #FFFFFF;
-    border: 1px solid #F0E4B8;
-    border-radius: 20px;
-    padding: 2.2rem 2.5rem;
-    margin-bottom: 1.8rem;
-    box-shadow: 0 8px 28px rgba(208, 168, 35, 0.18);
-}
-
-.hero-title {
-    font-family: 'Playfair Display', serif;
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: #504C41;
-    margin-bottom: 0.5rem;
-}
-
-.hero-subtitle {
-    color: #6b6656;
-    font-size: 1.05rem;
-    line-height: 1.6;
-}
-
-.hero-subtitle b { color: #D0A823; }
-.hero-subtitle i { color: #504C41; }
-
-/* Section / form card */
-.form-card {
-    background: #FFFFFF;
-    border: 1px solid #F0E4B8;
-    border-radius: 18px;
-    padding: 1.8rem 2rem 0.6rem 2rem;
-    margin-bottom: 1.5rem;
-    box-shadow: 0 6px 20px rgba(208, 168, 35, 0.12);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.form-card:hover {
-    box-shadow: 0 10px 28px rgba(208, 168, 35, 0.2);
-}
-
-.section-heading {
-    color: #504C41;
-    font-weight: 600;
-    font-size: 1.3rem;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-/* Streamlit widget label color fix on light background */
-label, .stMarkdown p, .stSelectbox label, .stSlider label {
-    color: #504C41 !important;
-}
-
-/* Inputs */
-div[data-baseweb="select"] > div {
-    background-color: #FBFBF5 !important;
-    border-radius: 10px !important;
-    border: 1px solid #F0E4B8 !important;
-}
-
-.stSlider > div > div > div > div {
-    background: linear-gradient(90deg, #F7D327, #D0A823) !important;
-}
-
-/* Predict button */
-div.stButton > button {
-    width: 100%;
-    background: linear-gradient(90deg, #F7D327, #D0A823);
-    color: #504C41;
-    font-weight: 700;
-    font-size: 1.05rem;
-    padding: 0.75rem 1rem;
-    border: none;
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(208, 168, 35, 0.4);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-div.stButton > button:hover {
-    transform: translateY(-2px) scale(1.01);
-    box-shadow: 0 8px 24px rgba(208, 168, 35, 0.55);
-    color: #504C41;
-}
-
-div.stButton > button:active {
-    transform: translateY(0px) scale(0.99);
-}
-
-/* Result cards */
-.result-card {
-    border-radius: 18px;
-    padding: 1.6rem 2rem;
-    margin-top: 1.2rem;
-    animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-    box-shadow: 0 8px 24px rgba(80, 76, 65, 0.15);
-}
-
-@keyframes popIn {
-    0%   { opacity: 0; transform: scale(0.9) translateY(8px); }
-    100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.result-placed {
-    background: linear-gradient(135deg, #FEED9F, #FBFBF5);
-    border: 1px solid #D0A823;
-}
-
-.result-not-placed {
-    background: linear-gradient(135deg, #F3EFE4, #FBFBF5);
-    border: 1px solid #504C41;
-}
-
-.result-title {
-    font-family: 'Playfair Display', serif;
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: #504C41;
-    margin-bottom: 0.3rem;
-}
-
-.result-card div {
-    color: #504C41;
-}
-
-.result-caption {
-    color: #7a7461;
-    font-size: 0.9rem;
-    margin-top: 0.6rem;
-}
-
-/* Confidence bar */
-.confidence-track {
-    width: 100%;
-    height: 10px;
-    background: #F0E4B8;
-    border-radius: 6px;
-    overflow: hidden;
-    margin-top: 0.6rem;
-}
-
-.confidence-fill {
-    height: 100%;
-    border-radius: 6px;
-    animation: growBar 0.8s ease-out;
-}
-
-@keyframes growBar {
-    from { width: 0%; }
-}
-
-footer {visibility: hidden;}
-
-/* Custom copyright footer */
-.custom-footer {
-    text-align: center;
-    color: #8a8471;
-    font-size: 0.85rem;
-    margin-top: 2.5rem;
-    padding: 1.2rem 0 0.5rem 0;
-    border-top: 1px solid #F0E4B8;
-}
-
-.custom-footer a {
-    color: #D0A823;
-    text-decoration: none;
-    font-weight: 600;
-}
-
-.custom-footer a:hover {
-    text-decoration: underline;
-}
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp p, .stApp label, .stApp button p { font-family: 'Poppins', sans-serif; }
+.stApp { background: linear-gradient(180deg, #EEF0FF 0%, #F7F8FF 45%, #ECFDF9 100%); }
+.block-container, [data-testid="stMainBlockContainer"] { max-width: 100% !important; padding: 4rem 4% 2rem !important; }
+.hero { background: linear-gradient(120deg, #1E1B4B 0%, #4F46E5 60%, #0D9488 100%); border-radius: 24px; padding: 3rem; margin: 1rem 0 1.5rem; box-shadow: 0 14px 34px rgba(79,70,229,.28); animation: rise .6s ease-out; }
+.hero h1 { color: #FFFFFF; font-size: 2.5rem; margin: 0 0 .6rem; padding: 0; }
+.hero p { color: #E0E7FF; font-size: 1.05rem; line-height: 1.7; margin: 0; }
+.section { color: #1E1B4B; font-size: 1.5rem; font-weight: 700; margin: 1.8rem 0 1rem; }
+.card { background: #FFFFFF; border-radius: 18px; padding: 1.5rem; height: 240px; box-sizing: border-box; overflow: auto; border-top: 5px solid #4F46E5; box-shadow: 0 6px 18px rgba(30,27,75,.08); margin-bottom: 1rem; transition: transform .2s ease; }
+.card:hover { transform: translateY(-5px); }
+.card.teal { border-top-color: #0D9488; }
+.card.coral { border-top-color: #F9735B; }
+.card .icon { font-size: 2rem; }
+.card h4 { color: #1E1B4B; margin: .4rem 0; padding: 0; }
+.card p { color: #4B5563; font-size: .93rem; line-height: 1.6; margin: 0; }
+.result { border-radius: 20px; padding: 1.8rem 2rem; margin: 1.2rem 0; animation: rise .5s ease-out; color: #FFFFFF; }
+.result.yes { background: linear-gradient(120deg, #0F766E, #0D9488); }
+.result.no { background: linear-gradient(120deg, #C2410C, #EA580C); }
+.result .title { font-size: 1.7rem; font-weight: 700; }
+.track { height: 10px; background: rgba(255,255,255,.3); border-radius: 8px; margin-top: .8rem; overflow: hidden; }
+.fill { height: 100%; background: #FFFFFF; border-radius: 8px; }
+.foot { text-align: center; color: #6B7280; font-size: .85rem; margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid #C7D2FE; }
+.foot a { color: #4F46E5; font-weight: 600; text-decoration: none; }
+div.stButton > button { width: 100%; border-radius: 12px; font-weight: 600; padding: .65rem 1rem; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 </style>
 """
-
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 @st.cache_resource
 def load_model_pipeline():
-    """
-    Loads the trained pipeline once and caches it across reruns,
-    so we don't reload the model from disk on every user interaction.
-    """
+    """Load the trained pipeline once and cache it across reruns."""
     if not os.path.exists(config.MODEL_PATH):
         return None
     return joblib.load(config.MODEL_PATH)
@@ -277,40 +79,103 @@ def load_model_metadata():
         return json.load(f)
 
 
-def render_hero():
-    st.markdown(
-        """
-        <div class="hero-card">
-            <div class="hero-title">🎓 Student Job Placement Predictor</div>
-            <div class="hero-subtitle">
-                Fill in a student's academic profile below to predict whether
-                they are likely to be <b>Placed</b> or <b>Not Placed</b>,
-                based on a model trained on the real Kaggle
-                <i>Campus Recruitment</i> dataset.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+def go_to(page):
+    st.session_state.page = page
+
+
+def html(content):
+    st.markdown(content, unsafe_allow_html=True)
+
+
+def card(icon, title, text, color=""):
+    html(f'<div class="card {color}"><div class="icon">{icon}</div><h4>{title}</h4><p>{text}</p></div>')
+
+
+def card_row(items):
+    for col, item in zip(st.columns(len(items)), items):
+        with col:
+            card(*item)
+
+
+def render_nav():
+    _, home_col, predict_col = st.columns([6, 1, 1])
+    for col, label, page in [(home_col, "🏠 Home", "Home"), (predict_col, "🔮 Prediction", "Prediction")]:
+        col.button(
+            label,
+            key=f"nav_{page}",
+            width="stretch",
+            type="primary" if st.session_state.page == page else "secondary",
+            on_click=go_to,
+            args=(page,),
+        )
+
+
+def render_home():
+    html(
+        '<div class="hero"><h1>🎓 Student Job Placement Predictor</h1>'
+        "<p>A machine learning web app that estimates whether a student is likely to be "
+        "placed, based on their academic marks, specialization and work experience.</p></div>"
     )
 
-
-def render_footer():
-    current_year = datetime.now().year
-    st.markdown(
-        f"""
-        <div class="custom-footer">
-            © {current_year} Gokul M. All rights reserved. ·
-            Built with Streamlit &amp; scikit-learn ·
-            <a href="https://github.com/Gokulm29" target="_blank">GitHub</a> ·
-            <a href="https://www.linkedin.com/in/gokul-m-0505a4279" target="_blank">LinkedIn</a>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    html('<div class="section">📌 What is this project?</div>')
+    st.write(
+        "This project predicts whether a student will be **Placed** or **Not Placed** "
+        "from their academic record, work experience and test scores. It covers the "
+        "full workflow: data cleaning, model training and comparison, a Streamlit app "
+        "and Docker containerization."
     )
 
+    html('<div class="section">🗂️ The data</div>')
+    st.write(
+        "It uses the Kaggle **Campus Recruitment** dataset with **215 student records**. "
+        "The model reads **12 inputs**: 5 scores and 7 categories."
+    )
+    card_row([
+        ("📈", "Scores", "10th, 12th, degree, employability test and MBA percentages."),
+        ("🏷️", "Categories", "Gender, 10th and 12th boards, 12th stream, degree type, work experience and MBA specialization.", "teal"),
+        ("🚫", "Salary Excluded", "Salary is known only after placement, so using it would leak the answer to the model.", "coral"),
+    ])
 
-def main():
-    render_hero()
+    html('<div class="section">⚙️ How it works</div>')
+    card_row([
+        ("🧹", "1. Clean", "Remove the row number, duplicate rows and the salary column."),
+        ("🔧", "2. Preprocess", "Fill missing values, scale the scores and one-hot encode the categories.", "teal"),
+        ("🧠", "3. Train", "Train three models on 80% of the data and test them on the other 20%.", "coral"),
+        ("🏆", "4. Select", "Save the model with the highest F1-score and use it for predictions."),
+    ])
+
+    html('<div class="section">📊 Model comparison (test data)</div>')
+    st.table(pd.DataFrame({
+        "Model": ["Random Forest ✅", "Logistic Regression", "Decision Tree"],
+        "Accuracy": ["86.0%", "86.0%", "74.4%"],
+        "Precision": ["87.5%", "92.9%", "77.1%"],
+        "Recall": ["93.3%", "86.7%", "90.0%"],
+        "F1-score": ["90.3%", "89.7%", "83.1%"],
+        "ROC-AUC": ["93.1%", "93.8%", "61.3%"],
+    }).set_index("Model"))
+    st.write(
+        "**Random Forest** was selected for its F1-score. Logistic Regression is very "
+        "close and has slightly higher precision and ROC-AUC. The test set is small "
+        "(43 students), so these differences should not be over-read."
+    )
+
+    html('<div class="section">🤝 How does this project help?</div>')
+    card_row([
+        ("🧑‍🎓", "Students", "See how the model rates your profile and try different scores."),
+        ("🏫", "Placement Cells", "Use it as one signal for who may need more training or mentoring.", "teal"),
+        ("📚", "Learners", "Study a complete ML workflow, from raw data to a working web app.", "coral"),
+    ])
+
+    st.info("This is an educational demo. A prediction is not a guarantee of any real-world outcome.")
+    _, middle, _ = st.columns([1, 1, 1])
+    middle.button("🚀 Try a Prediction", type="primary", on_click=go_to, args=("Prediction",))
+
+
+def render_prediction():
+    html(
+        '<div class="hero"><h1>🔮 Placement Prediction</h1>'
+        "<p>Enter the student's details below and click Predict.</p></div>"
+    )
 
     pipeline = load_model_pipeline()
     metadata = load_model_metadata()
@@ -321,39 +186,35 @@ def main():
             "Please run the training pipeline first:\n\n"
             "```\npython -m src.train_model\n```"
         )
-        st.stop()
+        return
 
-    if metadata:
-        with st.expander("ℹ️ About the model powering this app"):
-            st.write(f"**Best model selected:** {metadata['best_model']}")
-            st.json(metadata["metrics"])
+    with st.form("profile_form"):
+        school, college, career = st.columns(3)
 
-    st.markdown('<div class="form-card">', unsafe_allow_html=True)
-    st.markdown('<div class="section-heading">📋 Student Profile</div>', unsafe_allow_html=True)
+        with school:
+            st.subheader("🏫 School")
+            gender = st.selectbox("Gender", ["M", "F"])
+            ssc_p = st.slider("10th (SSC) Percentage", 40.0, 100.0, 70.0)
+            ssc_b = st.selectbox("10th Board", ["Central", "Others"])
+            hsc_p = st.slider("12th (HSC) Percentage", 40.0, 100.0, 70.0)
+            hsc_b = st.selectbox("12th Board", ["Central", "Others"])
+            hsc_s = st.selectbox("12th Specialization", ["Commerce", "Science", "Arts"])
 
-    col1, col2 = st.columns(2)
+        with college:
+            st.subheader("🎓 College")
+            degree_p = st.slider("UG Degree Percentage", 40.0, 100.0, 65.0)
+            degree_t = st.selectbox("UG Degree Type", ["Sci&Tech", "Comm&Mgmt", "Others"])
+            specialisation = st.selectbox("MBA Specialization", ["Mkt&HR", "Mkt&Fin"])
+            mba_p = st.slider("MBA Percentage", 40.0, 100.0, 65.0)
 
-    with col1:
-        gender = st.selectbox("Gender", ["M", "F"])
-        ssc_p = st.slider("10th Grade (SSC) Percentage", 40.0, 100.0, 70.0)
-        ssc_b = st.selectbox("10th Grade Board", ["Central", "Others"])
-        hsc_p = st.slider("12th Grade (HSC) Percentage", 40.0, 100.0, 70.0)
-        hsc_b = st.selectbox("12th Grade Board", ["Central", "Others"])
-        hsc_s = st.selectbox("12th Grade Specialization", ["Commerce", "Science", "Arts"])
-        degree_p = st.slider("Undergraduate Degree Percentage", 40.0, 100.0, 65.0)
+        with career:
+            st.subheader("💼 Career")
+            workex = st.selectbox("Prior Work Experience", ["Yes", "No"])
+            etest_p = st.slider("Employability Test Percentage", 40.0, 100.0, 70.0)
 
-    with col2:
-        degree_t = st.selectbox("Undergraduate Degree Type", ["Sci&Tech", "Comm&Mgmt", "Others"])
-        workex = st.selectbox("Prior Work Experience", ["Yes", "No"])
-        etest_p = st.slider("Employability Test Percentage", 40.0, 100.0, 70.0)
-        specialisation = st.selectbox("MBA Specialization", ["Mkt&HR", "Mkt&Fin"])
-        mba_p = st.slider("MBA Percentage", 40.0, 100.0, 65.0)
+        submitted = st.form_submit_button("🔮 Predict Placement", type="primary", width="stretch")
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    predict_clicked = st.button("🔮 Predict Placement", type="primary")
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    if predict_clicked:
+    if submitted:
         input_df = pd.DataFrame([{
             "gender": gender,
             "ssc_p": ssc_p,
@@ -368,50 +229,62 @@ def main():
             "specialisation": specialisation,
             "mba_p": mba_p,
         }])
+        render_result(pipeline, input_df)
 
-        with st.spinner("Running the model..."):
-            time.sleep(0.4)  # brief pause so the animation is perceptible
-            prediction = pipeline.predict(input_df)[0]
-            probabilities = pipeline.predict_proba(input_df)[0]
-            confidence = probabilities[prediction]
+    if metadata:
+        with st.expander("ℹ️ About the model powering this app"):
+            st.write(f"**Best model selected:** {metadata['best_model']}")
+            st.json(metadata["metrics"])
 
-        if prediction == 1:
-            st.markdown(
-                f"""
-                <div class="result-card result-placed">
-                    <div class="result-title">✅ Prediction: Placed</div>
-                    <div>Confidence: {confidence:.1%}</div>
-                    <div class="confidence-track">
-                        <div class="confidence-fill" style="width:{confidence*100:.0f}%; background: linear-gradient(90deg, #F7D327, #D0A823);"></div>
-                    </div>
-                    <div class="result-caption">
-                        This prediction is based on historical patterns in the training
-                        data and is intended as an educational demo, not a guarantee
-                        of real-world outcomes.
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.balloons()
-        else:
-            st.markdown(
-                f"""
-                <div class="result-card result-not-placed">
-                    <div class="result-title">⚠️ Prediction: Not Placed</div>
-                    <div>Confidence: {confidence:.1%}</div>
-                    <div class="confidence-track">
-                        <div class="confidence-fill" style="width:{confidence*100:.0f}%; background: linear-gradient(90deg, #504C41, #7a7461);"></div>
-                    </div>
-                    <div class="result-caption">
-                        This prediction is based on historical patterns in the training
-                        data and is intended as an educational demo, not a guarantee
-                        of real-world outcomes.
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+
+def render_result(pipeline, input_df):
+    with st.spinner("Running the model..."):
+        prediction = pipeline.predict(input_df)[0]
+        probabilities = pipeline.predict_proba(input_df)[0]
+
+    # Match probabilities to labels through classes_ (1 = Placed)
+    classes = list(pipeline.classes_)
+    placed_prob = float(probabilities[classes.index(1)])
+    placed = prediction == 1
+    confidence = placed_prob if placed else 1 - placed_prob
+
+    style = "yes" if placed else "no"
+    title = "✅ Prediction: Placed" if placed else "⚠️ Prediction: Not Placed"
+    html(
+        f'<div class="result {style}"><div class="title">{title}</div>'
+        f"<div>Confidence: {confidence:.1%}</div>"
+        f'<div class="track"><div class="fill" style="width:{confidence * 100:.0f}%"></div></div></div>'
+    )
+
+    left, right = st.columns(2)
+    left.metric("Probability of Placed", f"{placed_prob:.1%}")
+    right.metric("Probability of Not Placed", f"{1 - placed_prob:.1%}")
+
+    with st.expander("📋 Profile used for this prediction"):
+        st.dataframe(input_df, hide_index=True, width="stretch")
+
+    if placed:
+        st.balloons()
+
+
+def render_footer():
+    html(
+        f'<div class="foot">© {datetime.now().year} Gokul M. All rights reserved. · '
+        "Built with Streamlit &amp; scikit-learn · "
+        '<a href="https://github.com/Gokulm29" target="_blank">GitHub</a> · '
+        '<a href="https://www.linkedin.com/in/gokul-m-0505a4279" target="_blank">LinkedIn</a></div>'
+    )
+
+
+def main():
+    html(CUSTOM_CSS)
+    st.session_state.setdefault("page", "Home")
+    render_nav()
+
+    if st.session_state.page == "Home":
+        render_home()
+    else:
+        render_prediction()
 
     render_footer()
 
